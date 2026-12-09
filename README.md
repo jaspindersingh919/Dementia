@@ -1,5 +1,11 @@
 # ATTI — Dementia Memory Assistant 🧠🎙️
 
+**▶ Live demo: [atti-dementia-assistant.onrender.com](https://atti-dementia-assistant.onrender.com)**
+Click **Continue as Demo Patient**, then tap the microphone (Chrome/Edge) or type a question such as *"Who is Ananya?"* or *"Where are my glasses?"*.
+Hosted on Render's free plan, so the first load can take 30–50 seconds while it wakes up.
+
+![ATTI patient screen](docs/screenshot.jpg)
+
 > **Original project:** Parul and Mahek Aghija, Department of Computer Science & Engineering,
 > Delhi Technical Campus, Greater Noida (GGSIPU), guided by Mr. Upendra Pandey (2026–27).
 > Shared with permission.
