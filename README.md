@@ -1,11 +1,11 @@
 # ATTI — Dementia Memory Assistant 🧠🎙️
 
-> **Project Synopsis & Implementation**  
-> **Institution:** Delhi Technical Campus, Greater Noida (Affiliated to GGSIPU)  
-> **Department:** Department of Computer Science & Engineering  
-> **Students:** Parul (Enrollment No. 20118002723), Mahek Aghija (Enrollment No. 04518002723)  
-> **Project Guide:** Mr. Upendra Pandey (Assistant Professor)  
-> **Academic Year:** 2026–27  
+> **Original project:** Parul and Mahek Aghija, Department of Computer Science & Engineering,
+> Delhi Technical Campus, Greater Noida (GGSIPU), guided by Mr. Upendra Pandey (2026–27).
+> Shared with permission.
+>
+> **Maintained and extended by:** [Jaspinder Singh](https://github.com/jaspindersingh919): security
+> hardening, BM25 retrieval, guarded LLM rephrasing and cross-platform speech (see [What's new in this fork](#whats-new-in-this-fork)).
 
 ---
 
@@ -22,6 +22,16 @@ Dementia progressively impairs short-term memory, orientation, and recall of dai
 - The assistant delivers a short, simple, reassuring response **both spoken aloud (TTS) and displayed in large, accessible print**.
 - **Strict Grounded RAG & Safety**: Answers are strictly grounded in verified personal records. When information is missing, the assistant **never hallucinates**—it gently replies:  
   `"I am not sure — would you like me to ask your caregiver Rahul?"`
+
+---
+
+## What's new in this fork
+
+- **Token forgery fixed:** JWTs were signed with an empty secret by default. The secret is now mandatory in production and auto-generated (and persisted) in development.
+- **BM25 retrieval:** A dependency-free BM25 ranker searches all of a patient's records when the intent rules find nothing, replacing hard-coded, seed-specific keywords.
+- **Guarded LLM rephrasing:** Gemini is skipped when nothing was retrieved, must answer `NOT_FOUND` when the records don't cover the question, and any answer containing numbers absent from the records is discarded.
+- **Cross-platform speech:** Server TTS on macOS, Windows (SAPI) and Linux (espeak), with a clean fallback to browser speech.
+- **Developer setup:** `.env.example`, a Windows launcher (`start.ps1`) and line-ending rules.
 
 ---
 
