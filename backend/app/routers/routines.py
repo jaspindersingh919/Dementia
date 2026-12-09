@@ -212,7 +212,7 @@ def log_medication_taken(
         raise HTTPException(status_code=404, detail="Medication not found")
     
     now_dt = datetime.utcnow()
-    med.last_taken_date = datetime.now().strftime("%Y-%m-%d %H:%M")
+    med.last_taken_date = datetime.utcnow().strftime("%Y-%m-%d %H:%M")  # UTC
     med.last_taken_at = now_dt
     med.last_status = "completed"
     

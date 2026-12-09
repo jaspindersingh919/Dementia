@@ -28,6 +28,16 @@ import {
 
 const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 
+/** Local time as ISO 8601 with the UTC offset, e.g. 2026-12-08T21:20:00+05:30. */
+export function localIsoString(date: Date = new Date()): string {
+  const pad = (n: number) => String(Math.floor(Math.abs(n))).padStart(2, '0');
+  const offset = -date.getTimezoneOffset();
+  const sign = offset >= 0 ? '+' : '-';
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}` +
+    `${sign}${pad(offset / 60)}:${pad(offset % 60)}`;
+}
+
 // Access Token Storage with storage persistence for seamless page reloads
 let inMemoryAccessToken: string | null = (typeof window !== 'undefined')
   ? (sessionStorage.getItem('atti_access_token') || localStorage.getItem('atti_access_token'))
@@ -242,7 +252,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({
         query,
-        client_time: clientTime || new Date().toISOString()
+        client_time: clientTime || localIsoString()
       })
     });
     if (!res.ok) {
@@ -265,7 +275,7 @@ export const api = {
 
   // --- Routines & Current Banner ---
   async getCurrentBanner(clientTime?: string) {
-    const timeParam = encodeURIComponent(clientTime || new Date().toISOString());
+    const timeParam = encodeURIComponent(clientTime || localIsoString());
     const res = await fetchWithAuth(`${API_BASE}/routines/current-banner?client_time=${timeParam}`);
     if (!res.ok) return null;
     return res.json();

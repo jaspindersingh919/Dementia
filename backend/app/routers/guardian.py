@@ -446,7 +446,7 @@ def record_medication_intake(
         med.last_acknowledged_at = now
     elif payload.status == "completed":
         med.last_taken_at = now
-        med.last_taken_date = today_str
+        med.last_taken_date = now.strftime("%Y-%m-%d %H:%M")  # UTC
         # Decrement stock on actual intake
         if med.current_stock is not None and med.current_stock > 0:
             med.current_stock -= 1

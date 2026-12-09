@@ -4,6 +4,8 @@ from sqlalchemy.orm import Session
 from ..models import Person, DailyRoutine, Medication, PersonalItem, LifeEvent, MemoryFact, FamiliarPlace
 from .date_resolver import resolve_datetime, detect_time_intent
 from .ranker import search_records
+from .sources import (event_source, fact_source, item_source, medication_source,
+                      person_source, place_source, routine_source)
 
 def classify_intent(query: str) -> str:
     """
@@ -17,7 +19,7 @@ def classify_intent(query: str) -> str:
         return "time_date"
 
     # 2. Medication / Pills
-    if any(k in q for k in ["medicine", "medicines", "medication", "pill", "pills", "tablet", "tablets", "dawae", "dawa", "blood pressure", "dose", "took my"]):
+    if any(k in q for k in ["medicine", "medicines", "medication", "pill", "pills", "tablet", "tablets", "dawae", "dawa", "blood pressure", "dose", "took my", "did i take", "have i taken"]):
         return "medication_lookup"
 
     # 3. Personal Items (lost objects)
@@ -52,6 +54,7 @@ def retrieve_context(query: str, db: Session, client_time_str: str = None, patie
     time_info = resolve_datetime(client_time_str)
     sources: List[Dict[str, Any]] = []
     q = query.lower()
+    now = time_info["datetime"]
 
     if intent == "time_date":
         direct_ans = detect_time_intent(query, time_info)
@@ -80,12 +83,7 @@ def retrieve_context(query: str, db: Session, client_time_str: str = None, patie
             if any(term in q for term in ["sugar", "diabetes"]) and ("sugar" in purpose_low or "metformin" in name_low):
                 score += 4
             if score > 0 or ("medicine" in q or "pill" in q or "tablet" in q or "dawa" in q):
-                sources.append({
-                    "type": "medication",
-                    "title": med.name,
-                    "content": f"{med.name} ({med.dosage or ''}): {med.instructions or ''}. Scheduled for {med.schedule_time}.",
-                    "score": score + 1
-                })
+                sources.append({**medication_source(med, now), "score": score + 1})
         sources.sort(key=lambda s: s.get("score", 0), reverse=True)
 
     elif intent == "item_lookup":
@@ -102,12 +100,7 @@ def retrieve_context(query: str, db: Session, client_time_str: str = None, patie
             if any(k in q for k in keys_low.split(",") if k.strip()):
                 score += 4
             if score > 0:
-                sources.append({
-                    "type": "personal_item",
-                    "title": item.item_name,
-                    "content": f"Your {item.item_name} is kept {item.location}.",
-                    "score": score
-                })
+                sources.append({**item_source(item), "score": score})
         sources.sort(key=lambda s: s.get("score", 0), reverse=True)
 
     elif intent == "person_lookup":
@@ -127,14 +120,7 @@ def retrieve_context(query: str, db: Session, client_time_str: str = None, patie
             if any(k.strip() in q for k in keys_low.split(",") if k.strip()):
                 score += 3
             if score > 0:
-                sources.append({
-                    "type": "person",
-                    "title": f"{p.name} ({p.relationship})",
-                    "content": f"{p.name} is your {p.relationship}. {p.notes or ''} {f'Visit: {p.visit_schedule}.' if p.visit_schedule else ''}".strip(),
-                    "phone": p.phone,
-                    "photo_url": p.photo_url,
-                    "score": score
-                })
+                sources.append({**person_source(p), "score": score})
         sources.sort(key=lambda s: s.get("score", 0), reverse=True)
 
     elif intent == "routine_lookup":
@@ -168,13 +154,7 @@ def retrieve_context(query: str, db: Session, client_time_str: str = None, patie
             if any(w in q for w in r.title.lower().split()):
                 score += 4
 
-            sources.append({
-                "type": "routine",
-                "title": r.title,
-                "time": r.time,
-                "content": f"At {r.time}: {r.title}. {r.description or ''}".strip(),
-                "score": score
-            })
+            sources.append({**routine_source(r), "score": score})
         sources.sort(key=lambda s: (s.get("score", 0), -abs(int(s.get("time", "12:00").replace(":", "")) - int(current_time_str.replace(":", "")))), reverse=True)
 
     elif intent == "event_recall":
@@ -194,12 +174,7 @@ def retrieve_context(query: str, db: Session, client_time_str: str = None, patie
             if any(k.strip() in q for k in keys_low.split(",") if k.strip()):
                 score += 4
             if score > 0 or len(events) <= 3:
-                sources.append({
-                    "type": "life_event",
-                    "title": ev.title,
-                    "content": f"{ev.title} ({ev.date_or_period or ''}): {ev.description}",
-                    "score": score
-                })
+                sources.append({**event_source(ev), "score": score})
         sources.sort(key=lambda s: s.get("score", 0), reverse=True)
 
     # Scan verified memory facts and familiar places
@@ -212,26 +187,16 @@ def retrieve_context(query: str, db: Session, client_time_str: str = None, patie
     for fact in facts_q.all():
         q_words = [w for w in fact.question_or_topic.lower().split() if len(w) > 3]
         if fact.question_or_topic.lower() in q or any(w in q for w in q_words):
-            sources.append({
-                "type": "memory_fact",
-                "title": fact.question_or_topic,
-                "content": f"{fact.question_or_topic}: {fact.answer_or_detail}",
-                "score": 6
-            })
+            sources.append({**fact_source(fact), "score": 6})
 
     for pl in places_q.all():
         if pl.name.lower() in q or any(w in q for w in pl.name.lower().split() if len(w) > 3):
-            sources.append({
-                "type": "familiar_place",
-                "title": pl.name,
-                "content": f"{pl.name} is located at {pl.address_or_location}. {pl.description or ''}".strip(),
-                "score": 5
-            })
+            sources.append({**place_source(pl), "score": 5})
 
     # Nothing matched the intent-specific rules (or the intent was unknown):
     # rank every stored record for this patient with BM25 and use the best matches.
     if not sources and intent not in ["time_date", "conversational"]:
-        sources = search_records(query, db, patient_id, top_k=3)
+        sources = search_records(query, db, patient_id, top_k=3, now=now)
         return intent, sources, time_info
 
     sources.sort(key=lambda s: s.get("score", 0), reverse=True)

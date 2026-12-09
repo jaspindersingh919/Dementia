@@ -239,8 +239,8 @@ def seed_database_if_empty(db: Session):
     # 5. Seed Medications for Demo Patient
     meds_to_add = []
     demo_meds_spec = [
-        ("Telmisartan", "40mg", "08:30 AM (After Breakfast)", "For healthy blood pressure maintenance (Fictional Demo Data)", "Take one tablet after your morning breakfast with a full glass of water. [Demonstration Data Only]", datetime.utcnow().strftime("%Y-%m-%d")),
-        ("Metformin", "500mg", "01:30 PM (After Lunch)", "For blood sugar support (Fictional Demo Data)", "Take one tablet with water immediately following lunch. [Demonstration Data Only]", datetime.utcnow().strftime("%Y-%m-%d")),
+        ("Telmisartan", "40mg", "08:30 AM (After Breakfast)", "For healthy blood pressure maintenance (Fictional Demo Data)", "Take one tablet after your morning breakfast with a full glass of water. [Demonstration Data Only]", datetime.utcnow().strftime("%Y-%m-%d %H:%M")),
+        ("Metformin", "500mg", "01:30 PM (After Lunch)", "For blood sugar support (Fictional Demo Data)", "Take one tablet with water immediately following lunch. [Demonstration Data Only]", datetime.utcnow().strftime("%Y-%m-%d %H:%M")),
         ("Calcium & Vitamin D3", "500mg", "08:30 PM (After Dinner)", "For strong bones and joint mobility (Fictional Demo Data)", "Take one tablet with warm water or milk after dinner. [Demonstration Data Only]", None)
     ]
     for m_name, m_dosage, m_sched, m_purp, m_inst, m_last in demo_meds_spec:

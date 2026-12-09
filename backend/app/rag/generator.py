@@ -4,6 +4,7 @@ import logging
 import requests
 from typing import List, Dict, Any, Tuple
 from ..config import settings
+from .sources import join_names
 
 logger = logging.getLogger(__name__)
 
@@ -70,40 +71,68 @@ def generate_local_response(
     top_source = sources[0]
     stype = top_source.get("type")
 
-    # Person Lookup
-    if stype == "person":
-        content = top_source.get("content", "")
-        return (f"{content}", False, 0.98)
-
-    # Personal Item Location
-    if stype == "personal_item":
-        content = top_source.get("content", "")
-        return (f"{content}", False, 0.98)
-
-    # Medication
-    if stype == "medication":
-        content = top_source.get("content", "")
-        return (f"Your {content}", False, 0.98)
+    # Medication: "Did I take my medicine?" is answered from today's taken status.
+    if stype == "medication" and _TAKEN_QUESTION.search(q):
+        return _medication_taken_answer(sources, time_info, caregiver), False, 0.95
 
     # Routine / Schedule
     if stype == "routine":
-        r_time = top_source.get("time", "")
-        # Format time to spoken
-        hour, minute = [int(x) for x in r_time.split(":")]
-        disp_hour = hour % 12
-        if disp_hour == 0:
-            disp_hour = 12
-        answer = f"Today is {time_info['day_name']}. Next at {disp_hour}:{minute:02d} {'AM' if hour < 12 else 'PM'} is {top_source.get('title')}."
+        when = top_source.get("when", "")
+        title = top_source.get("title", "")
+        asked_period = any(w in q for w in ("morning", "afternoon", "evening", "night", "tonight"))
+        upcoming = top_source.get("time", "") >= time_info.get("time_str", "")
+        if upcoming and not asked_period:
+            answer = f"Today is {time_info['day_name']}. Next, at {when}: {title}."
+        else:
+            answer = f"Today is {time_info['day_name']}. At {when}: {title}."
         return (answer, False, 0.95)
 
-    # Life Events / Reminiscence
-    if stype == "life_event":
-        content = top_source.get("content", "")
-        return (f"Here is a lovely memory: {content}", False, 0.95)
+    # People, items, medication schedules, memories, facts and places come pre-phrased
+    # from the source builders (see sources.py).
+    confidence = {"person": 0.98, "personal_item": 0.98, "medication": 0.98, "life_event": 0.95}.get(stype, 0.9)
+    return (top_source.get("answer") or top_source.get("content", ""), False, confidence)
 
-    # Generic grounded fallback from top source content
-    content = top_source.get("content", "")
-    return (content, False, 0.85)
+
+_TAKEN_QUESTION = re.compile(
+    r"\b(did i (take|have)|have i (taken|had)|already (taken|took)|taken (my|it|them)|took my|kha li|le li)\b"
+)
+
+
+def _medication_taken_answer(sources: List[Dict[str, Any]], time_info: Dict[str, Any], caregiver: str) -> str:
+    """
+    Answer from today's recorded status. When something is not marked as taken we never say
+    "you haven't taken it" (it may just not be logged); we ask the patient to check first,
+    to avoid a double dose.
+    """
+    meds = [s for s in sources if s.get("type") == "medication"]
+    top = meds[0]
+    # A specific medicine was named (strong match), or only one was retrieved.
+    if top.get("score", 0) >= 5 or len(meds) == 1:
+        meds = [top]
+
+    taken = [m for m in meds if m.get("taken_today")]
+    pending = [m for m in meds if not m.get("taken_today")]
+    check = f"Please check your pill box or ask {caregiver} before taking it."
+
+    if len(meds) == 1:
+        m = meds[0]
+        if m.get("taken_today"):
+            return f"Yes, your {m['name']} is marked as taken today."
+        return f"I don't see your {m['name']} marked as taken today. {check}"
+
+    if not pending:
+        return "Yes, all your medicines are marked as taken today."
+
+    now = time_info["datetime"]
+    now_minutes = now.hour * 60 + now.minute
+    due_now = [m for m in pending if m.get("minutes") is not None and m["minutes"] <= now_minutes]
+    if not due_now:
+        nxt = min(pending, key=lambda m: m.get("minutes") if m.get("minutes") is not None else 24 * 60)
+        prefix = f"Your {join_names(m['name'] for m in taken)} {'is' if len(taken) == 1 else 'are'} marked as taken today. " if taken else ""
+        return f"{prefix}Your next medicine is {nxt['name']} at {nxt['when']}."
+
+    names = join_names(m["name"] for m in due_now)
+    return f"I don't see your {names} marked as taken today. {check}"
 
 
 NOT_FOUND_TOKEN = "NOT_FOUND"
@@ -168,6 +197,10 @@ def generate_llm_response(
 
     # Deterministic paths: no key, nothing retrieved, or intents the local engine answers exactly.
     if not settings.GEMINI_API_KEY or not sources or intent in ("time_date", "conversational"):
+        return local()
+
+    # Medication-taken questions are safety-critical (double dosing): always answer deterministically.
+    if sources[0].get("type") == "medication" and _TAKEN_QUESTION.search(query.lower()):
         return local()
 
     context_text = "\n".join(f"- [{s.get('type')}] {s.get('content')}" for s in sources)
