@@ -63,7 +63,11 @@ class Settings:
     DEFAULT_PATIENT_NAME: str = os.getenv("PATIENT_NAME", "Meera Sharma")
     DEFAULT_PATIENT_CALL_SIGN: str = os.getenv("PATIENT_CALL_SIGN", "Meera")
     CAREGIVER_NAME: str = os.getenv("CAREGIVER_NAME", "Ananya Sharma")
-    PUBLIC_APP_URL: str = os.getenv("PUBLIC_APP_URL", "")
+    # Public URL used for QR codes; Render sets RENDER_EXTERNAL_URL automatically.
+    PUBLIC_APP_URL: str = os.getenv("PUBLIC_APP_URL", "") or os.getenv("RENDER_EXTERNAL_URL", "")
+
+    # Built React app to serve from FastAPI (single-service deploys). Unset or missing = API only.
+    FRONTEND_DIST: str = os.getenv("FRONTEND_DIST", str(BASE_DIR.parent / "frontend" / "dist"))
 
     # Dementia Response Tone & Safety
     FALLBACK_MESSAGE: str = "I am not sure — would you like me to ask your daughter Ananya Sharma?"

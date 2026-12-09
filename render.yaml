@@ -1,0 +1,20 @@
+# Render Blueprint: New -> Blueprint -> pick this repo.
+services:
+  - type: web
+    name: atti-dementia-assistant
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ATTI_ENV
+        value: production
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: lax
+      # Optional: set in the Render dashboard to enable Gemini rephrasing.
+      - key: GEMINI_API_KEY
+        sync: false

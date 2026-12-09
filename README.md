@@ -148,6 +148,20 @@ This will launch:
    npm run dev
    ```
 
+### Deploy (one service on Render)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/jaspindersingh919/Dementia)
+
+The `Dockerfile` builds the React app and serves it from FastAPI, so the frontend and API share one URL (no CORS or cross-site cookie setup). `render.yaml` sets production mode, generates the JWT secret and enables secure cookies. Add `GEMINI_API_KEY` in the Render dashboard if you want LLM rephrasing.
+
+On the free plan the service sleeps when idle (first load takes ~30–50 s) and the SQLite demo database is re-seeded on every restart.
+
+Run the same image locally:
+```bash
+docker build -t atti .
+docker run -p 8000:8000 -e JWT_SECRET_KEY=$(python -c "import secrets;print(secrets.token_urlsafe(48))") -e ATTI_ENV=production atti
+```
+
 ---
 
 ## 6. API Endpoints
