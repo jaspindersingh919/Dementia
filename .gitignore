@@ -1,0 +1,27 @@
+node_modules/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+dist/
+build/
+.DS_Store
+*.egg-info/
+
+# ATTI local database
+backend/atti.db
+backend/*.db
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+backend/.env
+# Locally generated JWT signing secret (development only)
+backend/.jwt_secret
+
+# Test/screenshot output
+*.log
